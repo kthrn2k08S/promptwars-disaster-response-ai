@@ -1,0 +1,243 @@
+{
+  "mission_id": "MISSION_20261201_065830",
+  "aoi_center": {
+    "latitude": 13.0830079,
+    "longitude": 80.2704764
+  },
+  "raw_detection_counts": {
+    "person": 0,
+    "vehicle": 15,
+    "building": 3,
+    "flooded_zone": 200,
+    "debris_damage": 0
+  },
+  "satellite_summary": {
+    "total_affected_zones": 1,
+    "total_affected_area_m2": 11195.5
+  },
+  "accessibility_summary": {
+    "osm_source": "Synthetic Local Grid Fallback",
+    "total_road_segments": 120,
+    "blocked_road_count": 0,
+    "road_blockage_pct": 0.0,
+    "facilities_available": 2
+  },
+  "available_resources": {
+    "rescue_boats": 6,
+    "ambulances": 8,
+    "medical_teams": 10
+  },
+  "remaining_resources": {
+    "rescue_boats": 5,
+    "ambulances": 6,
+    "medical_teams": 8
+  },
+  "zone_assessments": [
+    {
+      "zone_id": "CLUSTER_01",
+      "latitude": 13.0830056,
+      "longitude": 80.2704763,
+      "stranded_people": 0,
+      "vehicles_detected": 14,
+      "damaged_buildings": 4,
+      "flood_detections": 200,
+      "debris_detections": 0,
+      "inundation_severity": "CRITICAL",
+      "route_status": "ACCESSIBLE",
+      "nearest_facility": "District General Hospital & Relief Camp (SW)",
+      "distance_m": 504.0,
+      "eta_minutes": 1.2,
+      "blocked_access_penalty": 1.0,
+      "priority_score": 14.0,
+      "priority_rank": 1,
+      "risk_tier": "MEDIUM"
+    },
+    {
+      "zone_id": "CLUSTER_02",
+      "latitude": 13.0835702,
+      "longitude": 80.2705336,
+      "stranded_people": 0,
+      "vehicles_detected": 1,
+      "damaged_buildings": 0,
+      "flood_detections": 0,
+      "debris_detections": 0,
+      "inundation_severity": "MODERATE",
+      "route_status": "ACCESSIBLE",
+      "nearest_facility": "Regional Disaster Response Base (NE)",
+      "distance_m": 504.0,
+      "eta_minutes": 1.2,
+      "blocked_access_penalty": 1.0,
+      "priority_score": 2.0,
+      "priority_rank": 2,
+      "risk_tier": "MEDIUM"
+    }
+  ],
+  "allocations": [
+    {
+      "allocation_id": "DISPATCH_01",
+      "zone_id": "CLUSTER_01",
+      "priority_rank": 1,
+      "priority_score": 14.0,
+      "risk_tier": "MEDIUM",
+      "target_coords": [
+        13.0830056,
+        80.2704763
+      ],
+      "dispatch_origin": "District General Hospital & Relief Camp (SW)",
+      "route_status": "ACCESSIBLE",
+      "eta_minutes": 1.2,
+      "assigned_rescue_boats": 1,
+      "assigned_ambulances": 1,
+      "assigned_medical_teams": 1,
+      "justification": "Priority #1 (MEDIUM, Score: 14.0): Detected 0 stranded person(s), 4 damaged/at-risk structure(s), and 200 flood hazard zone(s) (CRITICAL severity). Accessible road corridor verified from District General Hospital & Relief Camp (SW) (distance: 504.0 m, ETA: 1.2 min). Dispatched 1 rescue boat(s), 1 ambulance(s), and 1 medical team(s) to maximize immediate life-saving extraction and triage."
+    },
+    {
+      "allocation_id": "DISPATCH_02",
+      "zone_id": "CLUSTER_02",
+      "priority_rank": 2,
+      "priority_score": 2.0,
+      "risk_tier": "MEDIUM",
+      "target_coords": [
+        13.0835702,
+        80.2705336
+      ],
+      "dispatch_origin": "Regional Disaster Response Base (NE)",
+      "route_status": "ACCESSIBLE",
+      "eta_minutes": 1.2,
+      "assigned_rescue_boats": 0,
+      "assigned_ambulances": 1,
+      "assigned_medical_teams": 1,
+      "justification": "Priority #2 (MEDIUM, Score: 2.0): Detected 0 stranded person(s), 0 damaged/at-risk structure(s), and 0 flood hazard zone(s) (MODERATE severity). Accessible road corridor verified from Regional Disaster Response Base (NE) (distance: 504.0 m, ETA: 1.2 min). Dispatched 0 rescue boat(s), 1 ambulance(s), and 1 medical team(s) to maximize immediate life-saving extraction and triage."
+    }
+  ],
+  "agent_traces": [
+    {
+      "step_order": 1,
+      "agent_name": "ImageInterpretationAgent",
+      "timestamp_utc": "2026-12-01T06:58:30.016910+00:00",
+      "inputs_summary": {
+        "cluster_count": 2,
+        "aoi_center": {
+          "latitude": 13.0830079,
+          "longitude": 80.2704764
+        }
+      },
+      "reasoning_steps": [
+        "Ingested 2 georeferenced UAV detection clusters across AOI (13.0830079, 80.2704764).",
+        "Aggregated vision counts: 0 stranded persons, 15 vehicles, 3 building footprints, 200 flood polygons, 0 debris zones.",
+        "Normalized multi-frame detections into distinct spatial candidate zones for downstream damage fusion."
+      ],
+      "decisions": {
+        "candidate_zones_initialized": 2,
+        "aggregated_counts": {
+          "person": 0,
+          "vehicle": 15,
+          "building": 3,
+          "flooded_zone": 200,
+          "debris_damage": 0
+        }
+      }
+    },
+    {
+      "step_order": 2,
+      "agent_name": "DamageAssessmentAgent",
+      "timestamp_utc": "2026-12-01T06:58:30.016963+00:00",
+      "inputs_summary": {
+        "total_affected_zones": 1,
+        "total_affected_area_m2": 11195.5
+      },
+      "reasoning_steps": [
+        "Fused pre/post satellite change layer showing 1 macro hazard zones covering 11195.5 m^2.",
+        "Identified 1 CRITICAL satellite inundation/rubble zones and cross-checked with UAV structural detections.",
+        "Classified 1 of 2 target clusters as CRITICAL structural/flood damage."
+      ],
+      "decisions": {
+        "critical_damage_zones": 1,
+        "zone_severities": {
+          "CLUSTER_01": "CRITICAL",
+          "CLUSTER_02": "MODERATE"
+        }
+      }
+    },
+    {
+      "step_order": 3,
+      "agent_name": "SpatialReasoningAgent",
+      "timestamp_utc": "2026-12-01T06:58:30.016998+00:00",
+      "inputs_summary": {
+        "osm_source": "Synthetic Local Grid Fallback",
+        "total_road_segments": 120,
+        "blocked_road_count": 0,
+        "road_blockage_pct": 0.0,
+        "facilities_available": 2
+      },
+      "reasoning_steps": [
+        "Analyzed 120 road segments (Synthetic Local Grid Fallback); 0 segments (0.0%) are impassable due to flood/debris.",
+        "Detected 0 road-isolated cluster(s) requiring amphibious/boat or aerial insertion.",
+        "Assigned quantitative blocked_access_penalty scores (1.0=clear, 5.0=detour/congested, 10.0=road-cut/isolated)."
+      ],
+      "decisions": {
+        "isolated_clusters": 0,
+        "access_penalties": {
+          "CLUSTER_01": 1.0,
+          "CLUSTER_02": 1.0
+        }
+      }
+    },
+    {
+      "step_order": 4,
+      "agent_name": "PrioritisationAgent",
+      "timestamp_utc": "2026-12-01T06:58:30.017029+00:00",
+      "inputs_summary": {
+        "formula": "(stranded_people * 5.0) + (damaged_buildings * 3.0) + (blocked_access_penalty * 2.0)"
+      },
+      "reasoning_steps": [
+        "Applied transparent triage formula: Score = (stranded_people * 5.0) + (damaged_buildings * 3.0) + (blocked_access_penalty * 2.0).",
+        "Ranked 2 operational zones by life-safety urgency and structural exposure.",
+        "Top priority target: CLUSTER_01 with score 14.0 (MEDIUM) via (0*5.0) + (4*3.0) + (1.0*2.0)."
+      ],
+      "decisions": {
+        "ranked_zones": [
+          {
+            "rank": 1,
+            "zone_id": "CLUSTER_01",
+            "score": 14.0,
+            "tier": "MEDIUM",
+            "breakdown": "(0*5.0) + (4*3.0) + (1.0*2.0)"
+          },
+          {
+            "rank": 2,
+            "zone_id": "CLUSTER_02",
+            "score": 2.0,
+            "tier": "MEDIUM",
+            "breakdown": "(0*5.0) + (0*3.0) + (1.0*2.0)"
+          }
+        ]
+      }
+    },
+    {
+      "step_order": 5,
+      "agent_name": "ResourcePlanningAgent",
+      "timestamp_utc": "2026-12-01T06:58:30.017068+00:00",
+      "inputs_summary": {
+        "initial_inventory": {
+          "rescue_boats": 6,
+          "ambulances": 8,
+          "medical_teams": 10
+        }
+      },
+      "reasoning_steps": [
+        "Generated 2 explainable resource deployment orders across ranked priority zones.",
+        "Deployed 1/6 rescue boats, 2/8 ambulances, and 2/10 medical teams.",
+        "Matched amphibious assets to road-isolated sectors and wheeled ambulances to verified accessible corridors."
+      ],
+      "decisions": {
+        "total_dispatches": 2,
+        "remaining_reserve": {
+          "rescue_boats": 5,
+          "ambulances": 6,
+          "medical_teams": 8
+        }
+      }
+    }
+  ]
+}

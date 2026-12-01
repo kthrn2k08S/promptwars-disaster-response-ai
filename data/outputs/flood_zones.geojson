@@ -1,0 +1,8 @@
+{
+"type": "FeatureCollection",
+"name": "flood_zones",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+"features": [
+{ "type": "Feature", "properties": { "zone_id": "SAT_ZONE_07", "zone_type": "flood_inundation", "severity": "CRITICAL", "area_m2": 11195.5, "change_intensity": 0.285, "centroid_lat": 13.0835597, "centroid_lon": 80.2706838 }, "geometry": { "type": "Polygon", "coordinates": [ [ [ 80.2713929, 13.0838837 ], [ 80.2713756, 13.0833111 ], [ 80.2708222, 13.0832942 ], [ 80.2706666, 13.0831763 ], [ 80.2696983, 13.0832268 ], [ 80.2697155, 13.0834795 ], [ 80.2704245, 13.08353 ], [ 80.2704591, 13.0840859 ], [ 80.2713929, 13.0838837 ] ] ] } }
+]
+}
