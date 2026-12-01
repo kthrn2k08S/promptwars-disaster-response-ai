@@ -471,12 +471,102 @@ class ResourcePlanningAgent:
 # Main Orchestrator Entry Point
 # ---------------------------------------------------------------------------
 
+def generate_sitrep(
+    response_plan: Dict[str, Any],
+    spatial_context: Dict[str, Any],
+    kpis: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Generate an executive Situation Report (SITREP) in Markdown and structured JSON."""
+    kpis = kpis or {}
+    access = spatial_context.get("accessibility_analysis", {})
+    sat = spatial_context.get("satellite_analysis", {})
+    aoi = spatial_context.get("aoi_center", {})
+    allocations = response_plan.get("allocations", [])
+    raw_counts = response_plan.get("raw_detection_counts", {})
+
+    total_det = kpis.get("total_detections", sum(raw_counts.values()))
+    stranded = kpis.get("stranded_people", raw_counts.get("person", 0))
+    damaged = kpis.get(
+        "damaged_structures",
+        raw_counts.get("building", 0) + raw_counts.get("debris_damage", 0),
+    )
+    mean_err = kpis.get("mean_georef_error_m", "N/A")
+    total_roads = access.get("total_road_segments", 0)
+    blocked_roads = access.get("blocked_road_count", 0)
+    blockage_pct = access.get("road_blockage_pct", 0.0)
+
+    total_boats = sum(a.get("assigned_rescue_boats", 0) for a in allocations)
+    total_amb = sum(a.get("assigned_ambulances", 0) for a in allocations)
+    total_med = sum(a.get("assigned_medical_teams", 0) for a in allocations)
+    critical_zones = [a for a in allocations if a.get("risk_tier") in ("CRITICAL", "HIGH")]
+
+    lines = [
+        f"# DISASTER RESPONSE SITUATION REPORT (SITREP)",
+        f"- **Mission ID:** `{response_plan.get('mission_id', 'MISSION_ACTIVE')}`",
+        f"- **Generated (UTC):** `{datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}`",
+        f"- **AOI Center (WGS84):** `{aoi.get('latitude', 'N/A')}, {aoi.get('longitude', 'N/A')}`",
+        "",
+        "## 1. Executive Summary",
+        f"- **Total Georeferenced Detections:** {total_det}",
+        f"- **Stranded Victims Identified:** {stranded}",
+        f"- **Damaged / At-Risk Structures:** {damaged}",
+        f"- **Satellite Affected Zones:** {sat.get('total_affected_zones', 0)} ({sat.get('total_affected_area_m2', 0.0):,.1f} m²)",
+        f"- **Road Network Blockage:** {blocked_roads}/{total_roads} segments blocked ({blockage_pct}%)",
+        f"- **Georeferencing Mean Error:** {mean_err} m (ISRO SLA <= 10.0 m)",
+        "",
+        "## 2. Dispatched Emergency Assets",
+        f"- **Rescue Boats Dispatched:** {total_boats}",
+        f"- **Ambulances Dispatched:** {total_amb}",
+        f"- **Medical Teams Dispatched:** {total_med}",
+        f"- **High/Critical Priority Zones:** {len(critical_zones)}",
+        "",
+        "## 3. Zone-by-Zone Dispatch Orders",
+    ]
+    if allocations:
+        for a in allocations:
+            lines.append(
+                f"- **#{a['priority_rank']} {a['zone_id']} [{a['risk_tier']} | Score {a['priority_score']}]** "
+                f"({a['route_status']}): {a['assigned_rescue_boats']} boat(s), "
+                f"{a['assigned_ambulances']} ambulance(s), {a['assigned_medical_teams']} med team(s) — {a['justification']}"
+            )
+    else:
+        lines.append("- No priority dispatch zones required.")
+
+    sitrep_json = {
+        "mission_id": response_plan.get("mission_id", "MISSION_ACTIVE"),
+        "generated_utc": datetime.now(timezone.utc).isoformat(),
+        "aoi_center": aoi,
+        "summary": {
+            "total_detections": total_det,
+            "stranded_victims": stranded,
+            "damaged_structures": damaged,
+            "affected_zones": sat.get("total_affected_zones", 0),
+            "affected_area_m2": sat.get("total_affected_area_m2", 0.0),
+            "road_blockage_pct": blockage_pct,
+            "mean_georef_error_m": mean_err,
+        },
+        "dispatched_units": {
+            "rescue_boats": total_boats,
+            "ambulances": total_amb,
+            "medical_teams": total_med,
+            "critical_or_high_zones": len(critical_zones),
+        },
+        "allocations": allocations,
+    }
+    return {"markdown": "\n".join(lines), "json": sitrep_json}
+
+
 def run_agent_orchestration(
     spatial_context: dict,
     output_json_path: str | Path = "data/outputs/response_plan.json",
+    available_resources: Optional[Dict[str, int]] = None,
+    save_to_disk: bool = True,
 ) -> dict:
     """Coordinate the 5-agent decision and resource allocation workflow."""
     state = MissionState()
+    if available_resources is not None:
+        state.available_resources = dict(available_resources)
+        state.remaining_resources = dict(available_resources)
 
     agent_1 = ImageInterpretationAgent()
     agent_2 = DamageAssessmentAgent()
@@ -490,13 +580,14 @@ def run_agent_orchestration(
     state = agent_4.run(state)
     state = agent_5.run(state)
 
-    out_path = Path(output_json_path)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(state.model_dump_json(indent=2), encoding="utf-8")
+    if save_to_disk:
+        out_path = Path(output_json_path)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(state.model_dump_json(indent=2), encoding="utf-8")
+        logger.info(
+            f"5-Agent Orchestration complete: {len(state.allocations)} response plans saved -> {out_path}"
+        )
 
-    logger.info(
-        f"5-Agent Orchestration complete: {len(state.allocations)} response plans saved -> {out_path}"
-    )
     return state.model_dump(mode="json")
 
 

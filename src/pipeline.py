@@ -19,7 +19,7 @@ from typing import Any, Dict
 import cv2
 import numpy as np
 
-from src.agent_orchestrator import run_agent_orchestration
+from src.agent_orchestrator import generate_sitrep, run_agent_orchestration
 from src.georeferencer import (
     evaluate_positional_error,
     export_detections,
@@ -195,6 +195,29 @@ def run_pipeline(
         output_json_path=out_dir / "response_plan.json",
     )
 
+    kpis_dict = {
+        "total_detections": len(georef_detections),
+        "stranded_people": response_plan.get("raw_detection_counts", {}).get("person", 0),
+        "damaged_structures": (
+            response_plan.get("raw_detection_counts", {}).get("building", 0)
+            + response_plan.get("raw_detection_counts", {}).get("debris_damage", 0)
+        ),
+        "mean_georef_error_m": gcp_eval["mean_positional_error_m"],
+        "high_priority_zones": sum(
+            1
+            for z in response_plan.get("zone_assessments", [])
+            if z.get("risk_tier") in ("CRITICAL", "HIGH")
+        ),
+    }
+
+    sitrep = generate_sitrep(
+        response_plan=response_plan,
+        spatial_context=spatial_context,
+        kpis=kpis_dict,
+    )
+    sitrep_md_path = out_dir / "sitrep.md"
+    sitrep_md_path.write_text(sitrep["markdown"], encoding="utf-8")
+
     summary_bundle: Dict[str, Any] = {
         "artifacts": {
             "annotated_video": str(annotated_vid_out),
@@ -203,24 +226,13 @@ def run_pipeline(
             "satellite_change_mask": spatial_context["satellite_analysis"]["change_mask_image"],
             "flood_zones_geojson": spatial_context["satellite_analysis"]["flood_geojson_path"],
             "response_plan_json": str(out_dir / "response_plan.json"),
+            "sitrep_md": str(sitrep_md_path),
         },
-        "kpis": {
-            "total_detections": len(georef_detections),
-            "stranded_people": response_plan.get("raw_detection_counts", {}).get("person", 0),
-            "damaged_structures": (
-                response_plan.get("raw_detection_counts", {}).get("building", 0)
-                + response_plan.get("raw_detection_counts", {}).get("debris_damage", 0)
-            ),
-            "mean_georef_error_m": gcp_eval["mean_positional_error_m"],
-            "high_priority_zones": sum(
-                1
-                for z in response_plan.get("zone_assessments", [])
-                if z.get("risk_tier") in ("CRITICAL", "HIGH")
-            ),
-        },
+        "kpis": kpis_dict,
         "georeferencing_eval": gcp_eval,
         "spatial_context": spatial_context,
         "response_plan": response_plan,
+        "sitrep": sitrep,
     }
 
     summary_path = out_dir / "pipeline_summary.json"

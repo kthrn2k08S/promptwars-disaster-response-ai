@@ -51,7 +51,11 @@ class VisionDetector:
         imgsz: int = 640,
         detect_buildings_proxy: bool = True,
     ) -> None:
-        self.model = YOLO(model_path)
+        try:
+            self.model = YOLO(model_path)
+        except Exception as exc:
+            logger.warning(f"YOLO model load failed ({exc}); using offline heuristic-only detection.")
+            self.model = None
         self.conf_threshold = conf_threshold
         self.iou_threshold = iou_threshold
         self.imgsz = imgsz
@@ -295,13 +299,17 @@ class VisionDetector:
                     frame_dets.extend(region_dets)
 
                     # 2. YOLOv8n edge object detection (people & vehicles)
-                    results = self.model.predict(
-                        source=frame,
-                        conf=self.conf_threshold,
-                        iou=self.iou_threshold,
-                        imgsz=self.imgsz,
-                        classes=list(COCO_TO_DISASTER.keys()),
-                        verbose=False,
+                    results = (
+                        self.model.predict(
+                            source=frame,
+                            conf=self.conf_threshold,
+                            iou=self.iou_threshold,
+                            imgsz=self.imgsz,
+                            classes=list(COCO_TO_DISASTER.keys()),
+                            verbose=False,
+                        )
+                        if self.model is not None
+                        else []
                     )
 
                     yolo_boxes: List[List[float]] = []

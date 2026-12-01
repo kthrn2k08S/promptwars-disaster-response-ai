@@ -1,11 +1,13 @@
 """
 Step 7: Interactive Streamlit Command Dashboard.
-High-craft, accessible dark geospatial command-center UI for Disaster Response AI (PromptWars x TechSpark):
-- High-contrast dark palette (#0b0f17 canvas, #121926 cards, #f8fafc primary, #cbd5e1 secondary)
-- @st.cache_data artifact loaders keyed by file mtime for snappy tab/filter interactions
-- Left Command Sidebar (#070b12) with 5 navigation views, Georeferencing QA, and deliverable exports
-- Top Mission Bar with local input.mp4 availability badge & one-click Run Disaster Analysis
-- Geospatial Transparency Banner, 5 KPI Cards, Folium Map (collapsed LayerControl + Tactical Legend)
+Executive Emergency Command Center for Disaster Response AI (PromptWars x TechSpark):
+- High-contrast WCAG-accessible dark tactical palette (#070b12 sidebar, #0f172a panels, #f8fafc / #cbd5e1 text)
+- Top Mission Bar with Sample UAV Telemetry Ready badge, video source selector/uploader, and Run Disaster Analysis
+- 4 Focused Workspace Tabs:
+  1. Live Tactical Map & Video Feed
+  2. Resource Dispatch & Route Intelligence
+  3. 5-Agent Reasoning & What-If Simulator
+  4. Satellite Change, Georeferencing QA & Exports (with Automated SITREP Generator)
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ import streamlit as st
 from branca.element import Element
 from streamlit_folium import st_folium
 
+from src.agent_orchestrator import generate_sitrep, run_agent_orchestration
 from src.pipeline import run_pipeline
 
 SAMPLE_DIR = Path("data/sample_uav")
@@ -29,28 +32,20 @@ UPLOADED_VIDEO_PATH = SAMPLE_DIR / "uploaded_input.mp4"
 OUTPUT_DIR = Path("data/outputs")
 SUMMARY_PATH = OUTPUT_DIR / "pipeline_summary.json"
 
-NAV_ITEMS = [
-    "Overview Dashboard",
-    "Mission & Video Input",
-    "Geo-Intelligence Map",
-    "AI Agent Control Center",
-    "Resource & Route Plan",
-]
 
-
-def _inject_command_center_css() -> None:
-    """Apply high-contrast dark geospatial command-center CSS."""
+def _inject_command_css() -> None:
+    """Apply high-contrast dark tactical command design system CSS."""
     st.markdown(
         """
         <style>
-        /* Core App Canvas & High-Contrast Typography */
+        /* Core Canvas & WCAG-Compliant Contrast */
         [data-testid="stAppViewContainer"],
         .stApp {
-            background-color: #0b0f17;
+            background-color: #070b12;
             color: #f8fafc;
         }
         [data-testid="stHeader"] {
-            background-color: rgba(11, 15, 23, 0.88);
+            background-color: rgba(7, 11, 18, 0.9);
             backdrop-filter: blur(10px);
         }
         .block-container {
@@ -66,7 +61,7 @@ def _inject_command_center_css() -> None:
             color: #cbd5e1 !important;
         }
 
-        /* Keyboard Focus Ring for Accessibility */
+        /* Accessible Keyboard Focus Ring */
         button:focus-visible,
         input:focus-visible,
         select:focus-visible,
@@ -75,51 +70,23 @@ def _inject_command_center_css() -> None:
             outline-offset: 2px !important;
         }
 
-        /* Left Command Sidebar (#070b12) */
+        /* Obsidian Sidebar (#070b12) */
         [data-testid="stSidebar"] {
             background-color: #070b12;
-            border-right: 1px solid rgba(148, 163, 184, 0.18);
-        }
-        [data-testid="stSidebar"] div[role="radiogroup"] {
-            gap: 0.35rem;
-        }
-        [data-testid="stSidebar"] div[role="radiogroup"] > label {
-            background: rgba(15, 23, 42, 0.55);
-            border: 1px solid rgba(148, 163, 184, 0.16);
-            border-radius: 10px;
-            padding: 0.55rem 0.8rem;
-            margin: 0;
-            transition: all 0.18s ease;
-            cursor: pointer;
-        }
-        [data-testid="stSidebar"] div[role="radiogroup"] > label:hover {
-            border-color: rgba(14, 165, 233, 0.55);
-            background: rgba(14, 165, 233, 0.10);
-        }
-        [data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) {
-            background: linear-gradient(90deg, rgba(14, 165, 233, 0.26), rgba(2, 132, 199, 0.18));
-            border: 1px solid #38bdf8;
-            box-shadow: 0 0 16px rgba(14, 165, 233, 0.28);
-        }
-        [data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) p {
-            color: #f8fafc !important;
-            font-weight: 600 !important;
-        }
-        [data-testid="stSidebar"] div[role="radiogroup"] > label > div:first-child {
-            display: none;
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
         }
 
-        /* Top Mission Bar */
+        /* Top Mission Header Bar */
         .mission-bar {
-            background: linear-gradient(135deg, rgba(18, 25, 38, 0.98), rgba(11, 17, 30, 0.96));
+            background: linear-gradient(135deg, #0f172a, #121c30);
             border: 1px solid rgba(148, 163, 184, 0.2);
             border-radius: 14px;
             padding: 1rem 1.35rem;
             margin-bottom: 0.85rem;
-            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
         }
         .mission-title {
-            font-size: 1.45rem;
+            font-size: 1.48rem;
             font-weight: 700;
             color: #f8fafc;
             margin: 0;
@@ -130,39 +97,37 @@ def _inject_command_center_css() -> None:
             color: #cbd5e1;
             margin-top: 0.25rem;
         }
-
-        /* High-Contrast Status Pills */
         .pill-row {
             display: flex;
             flex-wrap: wrap;
             gap: 0.45rem;
-            margin-top: 0.55rem;
+            margin-top: 0.6rem;
         }
         .status-pill {
             display: inline-flex;
             align-items: center;
             gap: 0.35rem;
-            padding: 0.28rem 0.72rem;
+            padding: 0.3rem 0.75rem;
             border-radius: 999px;
             font-size: 0.78rem;
             font-weight: 600;
-            border: 1px solid rgba(148, 163, 184, 0.24);
-            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            background: rgba(15, 23, 42, 0.92);
             color: #f8fafc;
             white-space: nowrap;
         }
         .pill-ok {
-            border-color: rgba(52, 211, 153, 0.5);
+            border-color: rgba(52, 211, 153, 0.55);
             background: rgba(16, 185, 129, 0.16);
             color: #6ee7b7;
         }
         .pill-cyan {
-            border-color: rgba(56, 189, 248, 0.5);
+            border-color: rgba(56, 189, 248, 0.55);
             background: rgba(14, 165, 233, 0.16);
             color: #7dd3fc;
         }
         .pill-warn {
-            border-color: rgba(251, 191, 36, 0.5);
+            border-color: rgba(251, 191, 36, 0.55);
             background: rgba(245, 158, 11, 0.16);
             color: #fde68a;
         }
@@ -172,36 +137,18 @@ def _inject_command_center_css() -> None:
             color: #fca5a5;
         }
 
-        /* Geospatial Transparency Banner */
-        .geo-banner {
-            background: linear-gradient(90deg, rgba(14, 165, 233, 0.12), rgba(18, 25, 38, 0.94));
-            border: 1px solid rgba(56, 189, 248, 0.32);
-            border-left: 4px solid #38bdf8;
-            border-radius: 12px;
-            padding: 0.75rem 1.05rem;
-            margin-bottom: 1rem;
-            font-size: 0.85rem;
-            color: #e2e8f0;
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: space-between;
-            align-items: center;
-            gap: 0.5rem;
-        }
-        .geo-banner strong {
-            color: #f8fafc;
-        }
-
-        /* Elevated Containers & KPI Cards */
+        /* Elevated Panels (#0f172a) */
         [data-testid="stVerticalBlockBorderWrapper"] {
-            background-color: #121926;
-            border: 1px solid rgba(148, 163, 184, 0.18) !important;
+            background-color: #0f172a;
+            border: 1px solid rgba(148, 163, 184, 0.2) !important;
             border-radius: 14px !important;
         }
+
+        /* KPI Cards */
         [data-testid="stMetric"] {
-            background-color: #121926;
-            border: 1px solid rgba(148, 163, 184, 0.18);
-            border-top: 2px solid rgba(56, 189, 248, 0.65);
+            background-color: #0f172a;
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-top: 2px solid #38bdf8;
             border-radius: 12px;
             padding: 0.9rem 1rem;
             min-height: 110px;
@@ -226,10 +173,53 @@ def _inject_command_center_css() -> None:
             line-height: 1.2;
         }
 
-        /* Justification Cards */
-        .just-card {
-            background: rgba(15, 23, 42, 0.85);
+        /* Workspace Tabs */
+        .stTabs [data-baseweb="tab-list"] {
+            gap: 0.5rem;
+            background-color: #0f172a;
+            padding: 0.4rem;
+            border-radius: 12px;
             border: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        .stTabs [data-baseweb="tab"] {
+            border-radius: 8px;
+            color: #cbd5e1;
+            font-weight: 600;
+            padding: 0.5rem 1rem;
+        }
+        .stTabs [aria-selected="true"] {
+            background-color: rgba(14, 165, 233, 0.2) !important;
+            color: #7dd3fc !important;
+            border: 1px solid rgba(56, 189, 248, 0.45);
+        }
+
+        /* Tactical Legend & Justification Cards */
+        .legend-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+            margin-top: 0.65rem;
+        }
+        .legend-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-size: 0.76rem;
+            color: #f8fafc;
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            border-radius: 8px;
+            padding: 0.25rem 0.6rem;
+        }
+        .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .just-card {
+            background: rgba(15, 23, 42, 0.92);
+            border: 1px solid rgba(148, 163, 184, 0.22);
             border-left: 3px solid #38bdf8;
             border-radius: 10px;
             padding: 0.85rem 1rem;
@@ -247,8 +237,8 @@ def _inject_command_center_css() -> None:
             line-height: 1.48;
         }
         [data-testid="stExpander"] {
-            background-color: #121926;
-            border: 1px solid rgba(148, 163, 184, 0.18);
+            background-color: #0f172a;
+            border: 1px solid rgba(148, 163, 184, 0.2);
             border-radius: 12px;
         }
         </style>
@@ -258,31 +248,31 @@ def _inject_command_center_css() -> None:
 
 
 def _file_mtime(path: Path) -> float:
-    """Return file mtime if it exists, else 0.0 for cache keying."""
+    """Return file modification timestamp for cache invalidation."""
     return path.stat().st_mtime if path.exists() else 0.0
 
 
 @st.cache_data(show_spinner=False)
 def _read_json_cached(path_str: str, mtime: float) -> Dict[str, Any]:
-    """Cached JSON loader invalidated automatically when file mtime changes."""
+    """Cached JSON artifact loader."""
     return json.loads(Path(path_str).read_text(encoding="utf-8"))
 
 
 @st.cache_data(show_spinner=False)
 def _read_csv_cached(path_str: str, mtime: float) -> pd.DataFrame:
-    """Cached CSV loader invalidated automatically when file mtime changes."""
+    """Cached CSV artifact loader."""
     return pd.read_csv(path_str)
 
 
 @st.cache_data(show_spinner=False)
 def _read_geojson_cached(path_str: str, mtime: float) -> gpd.GeoDataFrame:
-    """Cached GeoJSON loader invalidated automatically when file mtime changes."""
+    """Cached GeoJSON artifact loader."""
     return gpd.read_file(path_str)
 
 
 @st.cache_data(show_spinner=False)
 def _read_bytes_cached(path_str: str, mtime: float) -> bytes:
-    """Cached binary file loader for download buttons."""
+    """Cached binary artifact loader for download buttons."""
     return Path(path_str).read_bytes()
 
 
@@ -295,16 +285,21 @@ def _format_size(path: Path) -> str:
 
 
 def _load_cached_summary() -> Optional[Dict[str, Any]]:
-    """Load cached pipeline summary from disk if present."""
+    """Load cached pipeline summary from disk if available."""
     if SUMMARY_PATH.exists():
         return _read_json_cached(str(SUMMARY_PATH), _file_mtime(SUMMARY_PATH))
     return None
 
 
 def _execute_pipeline(video_path: Path) -> Dict[str, Any]:
-    """Execute end-to-end disaster response pipeline, clear artifact caches, and store state."""
-    with st.spinner(f"Running End-to-End UAV + Satellite + 5-Agent Pipeline on `{video_path.name}`..."):
+    """Execute Steps 3-6 with real-time status feedback and refresh caches."""
+    with st.status(f"Executing Disaster Response Pipeline on `{video_path.name}`...", expanded=True) as status:
+        st.write("Step 3: Running YOLOv8n + HSV hazard detection & annotating UAV video...")
+        st.write("Step 4: Photogrammetric georeferencing & <=10.0m GCP validation...")
+        st.write("Step 5: Multi-temporal satellite change & OSM road accessibility analysis...")
+        st.write("Step 6: 5-Agent decision orchestration & SITREP generation...")
         summary = run_pipeline(video_path=video_path)
+        status.update(label="Pipeline execution complete — all deliverables updated!", state="complete", expanded=False)
     st.cache_data.clear()
     st.session_state["summary_data"] = summary
     st.session_state["active_video_path"] = str(video_path)
@@ -315,9 +310,9 @@ def _execute_pipeline(video_path: Path) -> Dict[str, Any]:
 def _build_tactical_map(
     summary: Dict[str, Any],
     allowed_classes: Optional[List[str]] = None,
-    allowed_tiers: Optional[List[str]] = None,
+    risk_tier_filter: str = "ALL",
 ) -> folium.Map:
-    """Build Folium geospatial intelligence map with collapsed layer control & bottom-left Tactical Legend."""
+    """Build Folium geospatial intelligence map with collapsed layer control & Tactical Legend."""
     spatial = summary.get("spatial_context", {})
     aoi = spatial.get("aoi_center", {"latitude": 13.0827, "longitude": 80.2707})
     center_lat = float(aoi.get("latitude", 13.0827))
@@ -360,7 +355,7 @@ def _build_tactical_map(
             pass
     flood_group.add_to(m)
 
-    # 2. Road Network Status: Blocked Roads (Red)
+    # 2. Blocked Roads (Red)
     access = spatial.get("accessibility_analysis", {})
     blocked_group = folium.FeatureGroup(name="Blocked Roads (Impassable)", show=True)
     for edge in access.get("blocked_edges", []):
@@ -398,7 +393,7 @@ def _build_tactical_map(
             ).add_to(routes_group)
     routes_group.add_to(m)
 
-    # 4. Hospitals, Shelters & Emergency Depots
+    # 4. Hospitals & Emergency Depots
     fac_group = folium.FeatureGroup(name="Hospitals & Emergency Depots", show=True)
     for fac in access.get("facilities", []):
         folium.Marker(
@@ -409,7 +404,7 @@ def _build_tactical_map(
         ).add_to(fac_group)
     fac_group.add_to(m)
 
-    # 5. Georeferenced UAV Detections (with optional Object Class filter)
+    # 5. Georeferenced UAV Detections
     det_csv_path = Path(
         summary.get("artifacts", {}).get("detections_csv", OUTPUT_DIR / "detections.csv")
     )
@@ -445,10 +440,10 @@ def _build_tactical_map(
             ).add_to(det_group)
     det_group.add_to(m)
 
-    # 6. Priority Cluster Callouts (with optional Risk Tier filter)
+    # 6. Priority Cluster Callouts
     plan = summary.get("response_plan", {})
     for alloc in plan.get("allocations", []):
-        if allowed_tiers is not None and alloc.get("risk_tier") not in allowed_tiers:
+        if risk_tier_filter != "ALL" and alloc.get("risk_tier") != risk_tier_filter:
             continue
         lat, lon = alloc["target_coords"]
         folium.Marker(
@@ -470,33 +465,22 @@ def _build_tactical_map(
 
     folium.LayerControl(collapsed=True).add_to(m)
 
-    # High-Contrast Bottom-Left Tactical Legend Overlay
     legend_html = """
-    <div role="region" aria-label="Map Tactical Legend" style="
-        position: fixed;
-        bottom: 18px;
-        left: 18px;
-        z-index: 999;
-        background: rgba(7, 11, 18, 0.92);
-        backdrop-filter: blur(8px);
-        border: 1px solid rgba(148, 163, 184, 0.28);
-        border-radius: 10px;
-        padding: 10px 12px;
-        color: #f8fafc;
-        font-family: Inter, system-ui, sans-serif;
-        font-size: 11.5px;
-        line-height: 1.55;
-        box-shadow: 0 8px 20px rgba(0,0,0,0.45);
-        min-width: 175px;
+    <div role="region" aria-label="Tactical Map Legend" style="
+        position: fixed; bottom: 16px; left: 16px; z-index: 999;
+        background: rgba(7, 11, 18, 0.92); backdrop-filter: blur(8px);
+        border: 1px solid rgba(148, 163, 184, 0.28); border-radius: 10px;
+        padding: 9px 12px; color: #f8fafc; font-family: Inter, system-ui, sans-serif;
+        font-size: 11.5px; line-height: 1.5; box-shadow: 0 8px 20px rgba(0,0,0,0.45);
     ">
-        <div style="font-weight:700; font-size:11px; letter-spacing:0.06em; color:#7dd3fc; margin-bottom:5px; text-transform:uppercase;">
+        <div style="font-weight:700; font-size:10.5px; letter-spacing:0.06em; color:#7dd3fc; margin-bottom:4px; text-transform:uppercase;">
             Tactical Legend
         </div>
-        <div><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#1e90ff;margin-right:6px;"></span>Flood Inundation</div>
-        <div><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff6b35;margin-right:6px;"></span>Structural Debris</div>
+        <div><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#1e90ff;margin-right:6px;"></span>Flood Zone</div>
+        <div><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff6b35;margin-right:6px;"></span>Debris Zone</div>
         <div><span style="display:inline-block;width:12px;height:3px;background:#ef4444;margin-right:6px;vertical-align:middle;"></span>Blocked Road</div>
         <div><span style="display:inline-block;width:12px;height:3px;background:#10b981;margin-right:6px;vertical-align:middle;"></span>Rescue Route</div>
-        <div><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff5722;margin-right:6px;"></span>Stranded Person</div>
+        <div><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff5722;margin-right:6px;"></span>Person</div>
         <div><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#00b0ff;margin-right:6px;"></span>Vehicle / Facility</div>
     </div>
     """
@@ -504,218 +488,15 @@ def _build_tactical_map(
     return m
 
 
-def _render_kpi_row(summary_data: Dict[str, Any]) -> None:
-    """Render 5 equal-width tactical KPI cards."""
-    kpis = summary_data.get("kpis", {})
-    georef_eval = summary_data.get("georeferencing_eval", {})
-    sla_passed = georef_eval.get("passed", True)
-
-    c1, c2, c3, c4, c5 = st.columns(5, gap="medium")
-    c1.metric(
-        "Total Detections",
-        f"{kpis.get('total_detections', 0):,}",
-        help="Total georeferenced objects and hazard regions detected across UAV frames.",
-    )
-    c2.metric(
-        "Stranded People",
-        f"{kpis.get('stranded_people', 0):,}",
-        help="Count of person detections requiring rescue prioritization.",
-    )
-    c3.metric(
-        "Damaged Structures",
-        f"{kpis.get('damaged_structures', 0):,}",
-        help="Combined count of building and debris_damage detections.",
-    )
-    c4.metric(
-        "Mean Georef Error (m)",
-        f"{kpis.get('mean_georef_error_m', 0.0):.2f} m",
-        delta="SLA <= 10.0 m" if sla_passed else "Exceeded 10.0 m",
-        delta_color="normal" if sla_passed else "inverse",
-        help="Mean Haversine positional error across Ground Control Points (ISRO target <= 10.0 m).",
-    )
-    c5.metric(
-        "High-Priority Zones",
-        f"{kpis.get('high_priority_zones', 0)}",
-        help="Number of disaster zones classified as CRITICAL or HIGH risk tier.",
-    )
-
-
-def _render_video_and_exports(summary_data: Dict[str, Any]) -> None:
-    """Render annotated UAV video player and deliverable export buttons."""
-    with st.container(border=True):
-        st.markdown("#### 🎥 Edge-Annotated UAV Telemetry Feed")
-        st.caption(
-            "YOLOv8n + HSV hazard segmentation overlay showing detected persons, vehicles, buildings, floodwater, and debris."
-        )
-        video_file = Path(
-            summary_data.get("artifacts", {}).get("annotated_video", OUTPUT_DIR / "annotated_uav.mp4")
-        )
-        if video_file.exists():
-            st.video(str(video_file))
-            kpis = summary_data.get("kpis", {})
-            st.caption(
-                f"Output file: `{video_file}` ({_format_size(video_file)}) | "
-                f"Detections: **{kpis.get('total_detections', 0):,}** | "
-                f"Damaged Structures: **{kpis.get('damaged_structures', 0):,}**"
-            )
-        else:
-            st.warning("Annotated UAV video not found. Click **Run Disaster Analysis** above.")
-
-        st.divider()
-        st.caption("Download Pipeline Deliverables (GeoJSON, CSV, JSON)")
-        e1, e2, e3 = st.columns(3)
-        for col, lbl, key, mime, tip in [
-            (e1, "⬇️ GeoJSON", "detections_geojson", "application/geo+json", "Download georeferenced detections as GeoJSON."),
-            (e2, "⬇️ CSV", "detections_csv", "text/csv", "Download georeferenced detections table as CSV."),
-            (e3, "⬇️ JSON Plan", "response_plan_json", "application/json", "Download 5-agent mission response plan as JSON."),
-        ]:
-            fpath = Path(summary_data.get("artifacts", {}).get(key, ""))
-            if fpath.exists():
-                col.download_button(
-                    label=lbl,
-                    data=_read_bytes_cached(str(fpath), _file_mtime(fpath)),
-                    file_name=fpath.name,
-                    mime=mime,
-                    use_container_width=True,
-                    help=tip,
-                    key=f"card_export_{key}",
-                )
-            else:
-                col.button(lbl, disabled=True, use_container_width=True, help=tip, key=f"card_dis_{key}")
-
-
-def _render_deployment_section(summary_data: Dict[str, Any]) -> None:
-    """Render Emergency Resource Deployment table and justification cards."""
-    plan = summary_data.get("response_plan", {})
-    allocations = plan.get("allocations", [])
-    with st.container(border=True):
-        st.markdown("#### 🚑 Emergency Resource Deployment Plan")
-        st.caption(
-            "Priority-ranked dispatch table generated by the 5-agent orchestrator, balancing stranded population, structural damage, and road blockage."
-        )
-        if allocations:
-            df_alloc = pd.DataFrame(
-                [
-                    {
-                        "Rank": f"#{a['priority_rank']}",
-                        "Zone": a["zone_id"],
-                        "Tier": a["risk_tier"],
-                        "Score": a["priority_score"],
-                        "Route": a["route_status"],
-                        "Boats": a["assigned_rescue_boats"],
-                        "Ambulances": a["assigned_ambulances"],
-                        "Med Teams": a["assigned_medical_teams"],
-                    }
-                    for a in allocations
-                ]
-            )
-            st.dataframe(df_alloc, use_container_width=True, hide_index=True)
-
-            st.markdown("##### 📋 Explainable Dispatch Justifications")
-            j_cols = st.columns(2, gap="medium")
-            for idx, a in enumerate(allocations):
-                with j_cols[idx % 2]:
-                    st.markdown(
-                        f"""
-                        <div class="just-card">
-                            <div class="just-card-title">
-                                {a['allocation_id']} — {a['zone_id']} ({a['risk_tier']} | Score: {a['priority_score']})
-                            </div>
-                            <div class="just-card-body">{a['justification']}</div>
-                        </div>
-                        """,
-                        unsafe_allow_html=True,
-                    )
-        else:
-            st.info("No resource allocations generated yet. Run the pipeline to populate dispatch recommendations.")
-
-
-def _render_agent_trace_section(summary_data: Dict[str, Any]) -> None:
-    """Render 5-Agent Collaborative Reasoning Trace."""
-    plan = summary_data.get("response_plan", {})
-    traces = plan.get("agent_traces", [])
-    with st.container(border=True):
-        st.markdown("#### 🤖 5-Agent Collaborative Reasoning Trace")
-        st.caption(
-            "Step-by-step audit trail across ImageInterpretation, DamageAssessment, SpatialReasoning, Prioritisation, and ResourcePlanning agents."
-        )
-        if traces:
-            for trace in traces:
-                with st.expander(
-                    f"Step {trace['step_order']}: {trace['agent_name']}",
-                    expanded=(trace["step_order"] in (4, 5)),
-                ):
-                    for step_txt in trace.get("reasoning_steps", []):
-                        st.markdown(f"- {step_txt}")
-                    st.json(trace.get("decisions", {}))
-        else:
-            st.info("No 5-agent reasoning trace available.")
-
-
-def _render_video_input_studio() -> Path:
-    """Render video source selector and return the active video Path."""
-    default_exists = DEFAULT_VIDEO_PATH.exists()
-    with st.container(border=True):
-        st.markdown("#### 🎥 Mission Video Source & Upload Controls")
-        if default_exists:
-            st.markdown(
-                f'<span class="status-pill pill-ok">✅ Already available: data/sample_uav/input.mp4 '
-                f'({_format_size(DEFAULT_VIDEO_PATH)})</span>',
-                unsafe_allow_html=True,
-            )
-        else:
-            st.markdown(
-                '<span class="status-pill pill-warn">⚠️ data/sample_uav/input.mp4 not found (synthetic fallback enabled)</span>',
-                unsafe_allow_html=True,
-            )
-
-        st.write("")
-        source_choice = st.radio(
-            "Select UAV Video Source",
-            options=[
-                "Use Existing Sample Video (data/sample_uav/input.mp4)",
-                "Upload Custom UAV Video (.mp4 / .mov / .avi)",
-            ],
-            index=0 if default_exists else 1,
-            horizontal=True,
-            help="Choose the pre-loaded local UAV clip or upload your own drone video for analysis.",
-        )
-
-        selected_path = DEFAULT_VIDEO_PATH
-        if source_choice.startswith("Upload"):
-            uploaded = st.file_uploader(
-                "Upload Custom UAV Video (.mp4, .mov, .avi)",
-                type=["mp4", "mov", "avi"],
-                help="Uploaded video bytes are saved to data/sample_uav/uploaded_input.mp4 before running the pipeline.",
-            )
-            if uploaded is not None:
-                SAMPLE_DIR.mkdir(parents=True, exist_ok=True)
-                UPLOADED_VIDEO_PATH.write_bytes(uploaded.getbuffer())
-                selected_path = UPLOADED_VIDEO_PATH
-                st.success(
-                    f"Saved uploaded video `{uploaded.name}` → `{UPLOADED_VIDEO_PATH}` "
-                    f"({_format_size(UPLOADED_VIDEO_PATH)})"
-                )
-            elif UPLOADED_VIDEO_PATH.exists():
-                selected_path = UPLOADED_VIDEO_PATH
-                st.info(f"Using previously uploaded video: `{UPLOADED_VIDEO_PATH}` ({_format_size(UPLOADED_VIDEO_PATH)})")
-            else:
-                st.warning("Upload a video file above, or switch to the existing sample video.")
-
-        st.session_state["selected_video_path"] = str(selected_path)
-        return selected_path
-
-
 def main() -> None:
     st.set_page_config(
-        page_title="Disaster Response AI — Command Center",
+        page_title="Disaster Response AI — Emergency Command Center",
         page_icon="🛰️",
         layout="wide",
         initial_sidebar_state="expanded",
     )
-    _inject_command_center_css()
+    _inject_command_css()
 
-    # Initialize session state from cached disk summary
     if "summary_data" not in st.session_state:
         cached = _load_cached_summary()
         if cached is not None:
@@ -727,39 +508,90 @@ def main() -> None:
         st.session_state["selected_video_path"] = str(DEFAULT_VIDEO_PATH)
 
     summary_data: Dict[str, Any] = st.session_state["summary_data"]
+    kpis = summary_data.get("kpis", {})
     georef_eval = summary_data.get("georeferencing_eval", {})
+    spatial = summary_data.get("spatial_context", {})
+    access = spatial.get("accessibility_analysis", {})
+    sat = spatial.get("satellite_analysis", {})
+    plan = summary_data.get("response_plan", {})
+
     sla_passed = georef_eval.get("passed", True)
     mean_err = float(georef_eval.get("mean_positional_error_m", 0.0))
+    default_exists = DEFAULT_VIDEO_PATH.exists()
 
-    # 1. Left Command Sidebar
+    # ------------------------------------------------------------------
+    # Left Obsidian Sidebar: Video Input Workflow & Quick QA/Exports
+    # ------------------------------------------------------------------
     with st.sidebar:
-        st.markdown("### 🛰️ TACTICAL DISPATCH")
-        st.caption("PromptWars × TechSpark | ISRO Disaster Support")
+        st.markdown("### 🛰️ COMMAND CONTROL")
+        st.caption("PromptWars × TechSpark | Emergency Response AI")
         st.divider()
 
-        active_nav = st.radio(
-            "Command Navigation",
-            options=NAV_ITEMS,
-            index=0,
-            label_visibility="collapsed",
-            help="Navigate between Overview, Video Input, Geo-Intelligence Map, AI Agents, and Resource Plan.",
+        st.markdown("#### 🎥 UAV Video Input")
+        if default_exists:
+            st.success(f"Sample UAV Telemetry Ready: `{DEFAULT_VIDEO_PATH}` ({_format_size(DEFAULT_VIDEO_PATH)})")
+        else:
+            st.warning("Local `data/sample_uav/input.mp4` missing — synthetic UAV fallback enabled.")
+
+        source_mode = st.radio(
+            "Select UAV Video Source",
+            options=[
+                "Use Sample Video (data/sample_uav/input.mp4)",
+                "Upload Custom UAV Video",
+            ],
+            index=0 if default_exists else 1,
+            help="Choose the local sample UAV video or upload your own .mp4/.mov/.avi drone recording.",
         )
 
+        selected_video: Optional[Path] = DEFAULT_VIDEO_PATH
+        if source_mode == "Upload Custom UAV Video":
+            uploaded_file = st.file_uploader(
+                "Upload Custom UAV Video (.mp4, .mov, .avi)",
+                type=["mp4", "mov", "avi"],
+                help="Uploaded video bytes are saved to data/sample_uav/uploaded_input.mp4.",
+            )
+            if uploaded_file is not None:
+                SAMPLE_DIR.mkdir(parents=True, exist_ok=True)
+                UPLOADED_VIDEO_PATH.write_bytes(uploaded_file.getbuffer())
+                selected_video = UPLOADED_VIDEO_PATH
+                st.info(f"Uploaded `{uploaded_file.name}` ({_format_size(UPLOADED_VIDEO_PATH)})")
+            elif UPLOADED_VIDEO_PATH.exists():
+                selected_video = UPLOADED_VIDEO_PATH
+                st.caption(f"Using saved upload: `{UPLOADED_VIDEO_PATH}`")
+            else:
+                selected_video = None
+
+        if selected_video is not None:
+            st.session_state["selected_video_path"] = str(selected_video)
+
+        if st.button(
+            "🚀 Run Disaster Analysis",
+            type="primary",
+            use_container_width=True,
+            help="Run Steps 3-6 on the selected UAV video and refresh all dashboard outputs.",
+            key="sidebar_run_btn",
+        ):
+            if selected_video is None:
+                st.warning("Please upload a video file first.")
+            else:
+                _execute_pipeline(selected_video)
+                st.rerun()
+
         st.divider()
-        st.markdown("#### 📐 Georeferencing QA")
+        st.markdown("#### 📐 Georeferencing SLA")
         st.write(f"**Mean Error:** `{mean_err:.2f} m`")
-        st.write(f"**Target SLA:** `<= {georef_eval.get('target_threshold_m', 10.0)} m`")
+        st.write(f"**Target Spec:** `<= {georef_eval.get('target_threshold_m', 10.0)} m`")
         if sla_passed:
-            st.success("PASSED (<= 10.0 m Target)")
+            st.success("PASSED (<= 10.0 m ISRO Spec)")
         else:
             st.error("EXCEEDED 10.0 m TARGET")
 
         st.divider()
-        st.markdown("#### 📥 Export Deliverables")
+        st.markdown("#### 📥 Quick Deliverable Exports")
         for label, key, mime, tip in [
-            ("Detections (GeoJSON)", "detections_geojson", "application/geo+json", "Download GeoJSON detections."),
-            ("Detections (CSV)", "detections_csv", "text/csv", "Download CSV detections."),
-            ("Response Plan (JSON)", "response_plan_json", "application/json", "Download 5-agent response plan JSON."),
+            ("GeoJSON Detections", "detections_geojson", "application/geo+json", "Download georeferenced detections in GeoJSON format."),
+            ("CSV Detections", "detections_csv", "text/csv", "Download georeferenced detections table as CSV."),
+            ("Agent Plan (JSON)", "response_plan_json", "application/json", "Download 5-agent dispatch plan JSON."),
         ]:
             fpath = Path(summary_data.get("artifacts", {}).get(key, ""))
             if fpath.exists():
@@ -770,154 +602,335 @@ def main() -> None:
                     mime=mime,
                     use_container_width=True,
                     help=tip,
+                    key=f"sb_dl_{key}",
                 )
 
-    # 2. Top Mission Bar
-    default_exists = DEFAULT_VIDEO_PATH.exists()
+    # ------------------------------------------------------------------
+    # Top Mission Header Bar
+    # ------------------------------------------------------------------
     active_vid = Path(st.session_state["selected_video_path"])
-    with st.container():
-        top_left, top_right = st.columns([3.0, 1.0], vertical_alignment="center")
-        with top_left:
-            avail_pill = (
-                f'<span class="status-pill pill-ok">✅ Already available: data/sample_uav/input.mp4 ({_format_size(DEFAULT_VIDEO_PATH)})</span>'
-                if default_exists
-                else '<span class="status-pill pill-warn">⚠️ Local input.mp4 missing (synthetic fallback)</span>'
-            )
-            sla_pill = (
-                f'<span class="status-pill pill-ok">📐 Georef SLA: {mean_err:.2f}m <= 10.0m</span>'
-                if sla_passed
-                else f'<span class="status-pill pill-err">📐 Georef SLA: {mean_err:.2f}m > 10.0m</span>'
-            )
-            st.markdown(
-                f"""
-                <div class="mission-bar">
-                    <div class="mission-title">🛰️ Disaster Response AI — Command Center</div>
-                    <div class="mission-tagline">
-                        Multimodal UAV Vision, Photogrammetric Georeferencing, Satellite Change Detection & 5-Agent Dispatch
-                    </div>
-                    <div class="pill-row">
-                        {avail_pill}
-                        <span class="status-pill pill-cyan">🎥 Active Source: {active_vid.name}</span>
-                        {sla_pill}
-                    </div>
+    top_left, top_right = st.columns([3.2, 1.0], vertical_alignment="center")
+    with top_left:
+        avail_badge = (
+            f'<span class="status-pill pill-ok">✅ Sample UAV Telemetry Ready: data/sample_uav/input.mp4 ({_format_size(DEFAULT_VIDEO_PATH)})</span>'
+            if default_exists
+            else '<span class="status-pill pill-warn">⚠️ Synthetic UAV Telemetry Mode</span>'
+        )
+        sla_badge = (
+            f'<span class="status-pill pill-ok">📐 Georef SLA: {mean_err:.2f}m <= 10.0m</span>'
+            if sla_passed
+            else f'<span class="status-pill pill-err">📐 Georef SLA: {mean_err:.2f}m > 10.0m</span>'
+        )
+        st.markdown(
+            f"""
+            <div class="mission-bar">
+                <div class="mission-title">🛰️ Disaster Response AI — Emergency Command Center</div>
+                <div class="mission-tagline">
+                    Edge UAV Vision · Photogrammetric Georeferencing · Satellite Change & OSM Routing · 5-Agent Dispatch
                 </div>
-                """,
-                unsafe_allow_html=True,
-            )
-        with top_right:
-            if st.button(
-                "🚀 Run Disaster Analysis",
-                type="primary",
-                use_container_width=True,
-                help="Run the end-to-end disaster pipeline on the active UAV video and refresh all outputs.",
-            ):
-                _execute_pipeline(active_vid)
-                st.rerun()
+                <div class="pill-row">
+                    {avail_badge}
+                    <span class="status-pill pill-cyan">🎥 Active Video: {active_vid.name}</span>
+                    {sla_badge}
+                    <span class="status-pill pill-cyan">🛣️ Road Blockage: {access.get('road_blockage_pct', 0)}%</span>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    with top_right:
+        if st.button(
+            "🚀 Run Disaster Analysis",
+            type="primary",
+            use_container_width=True,
+            help="Execute full disaster analysis pipeline on the active UAV video source.",
+            key="top_run_btn",
+        ):
+            _execute_pipeline(active_vid)
+            st.rerun()
 
-    # 3. Geospatial Transparency Banner
-    access = summary_data.get("spatial_context", {}).get("accessibility_analysis", {})
-    sat = summary_data.get("spatial_context", {}).get("satellite_analysis", {})
-    osm_src = access.get("osm_source", "OpenStreetMap / Local Grid")
-    st.markdown(
-        f"""
-        <div class="geo-banner" role="status">
-            <div>
-                <strong>🌐 Geospatial Transparency:</strong> Basemap <code>CartoDB Dark / OpenStreetMap</code> &nbsp;|&nbsp;
-                Road Network: <code>{osm_src}</code> &nbsp;|&nbsp;
-                Blocked Roads: <strong>{access.get('blocked_road_count', 0)}/{access.get('total_road_segments', 0)}</strong>
-                ({access.get('road_blockage_pct', 0)}%) &nbsp;|&nbsp;
-                Satellite Zones: <strong>{sat.get('total_affected_zones', 0)}</strong>
-            </div>
-            <div>
-                <strong>ISRO Positional Accuracy:</strong> <code>{mean_err:.2f} m</code> (RMSE: <code>{georef_eval.get('rmse_m', 0.0):.2f} m</code>, Target <code>&lt;= 10.0 m</code>)
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    # ------------------------------------------------------------------
+    # 5 Equal-Width KPI Cards
+    # ------------------------------------------------------------------
+    c1, c2, c3, c4, c5 = st.columns(5, gap="medium")
+    c1.metric("Total Detections", f"{kpis.get('total_detections', 0):,}", help="Total UAV object & hazard detections.")
+    c2.metric("Stranded People", f"{kpis.get('stranded_people', 0):,}", help="Total person detections requiring rescue.")
+    c3.metric("Damaged Structures", f"{kpis.get('damaged_structures', 0):,}", help="Buildings and debris damage detections.")
+    c4.metric(
+        "Mean Georef Error (m)",
+        f"{mean_err:.2f} m",
+        delta="SLA <= 10.0 m" if sla_passed else "SLA Exceeded",
+        delta_color="normal" if sla_passed else "inverse",
+        help="Mean Haversine positional error across Ground Control Points.",
     )
+    c5.metric("High-Priority Zones", f"{kpis.get('high_priority_zones', 0)}", help="CRITICAL and HIGH risk tier zones.")
 
-    # 4. 5 KPI Metric Cards
-    _render_kpi_row(summary_data)
     st.write("")
 
-    # 5. View Routing
-    if active_nav == "Overview Dashboard":
-        left_col, right_col = st.columns([1.15, 1.0], gap="large")
-        with left_col:
-            with st.container(border=True):
-                st.markdown("#### 🗺️ Geo-Intelligence & Rescue Routing")
-                st.caption(
-                    f"Interactive WGS84 map showing {sat.get('total_affected_zones', 0)} satellite hazard zones, "
-                    f"{access.get('blocked_road_count', 0)} blocked road segments, and {len(access.get('routes', []))} computed rescue routes."
-                )
-                tactical_map = _build_tactical_map(summary_data)
-                st_folium(tactical_map, width=None, height=500, returned_objects=[])
-        with right_col:
-            _render_video_and_exports(summary_data)
+    # ------------------------------------------------------------------
+    # 4 Focused Workspace Tabs
+    # ------------------------------------------------------------------
+    tab1, tab2, tab3, tab4 = st.tabs(
+        [
+            "🗺️ Live Tactical Map & Video Feed",
+            "🚑 Resource Dispatch & Route Intelligence",
+            "🤖 5-Agent Reasoning & What-If Simulator",
+            "🛰️ Satellite Change, Georeferencing QA & Exports",
+        ]
+    )
 
-        st.write("")
-        _render_deployment_section(summary_data)
-
-    elif active_nav == "Mission & Video Input":
-        selected_vid = _render_video_input_studio()
-        c_run, c_info = st.columns([1.0, 2.0], vertical_alignment="center")
-        with c_run:
-            if st.button(
-                "▶️ Execute Pipeline on Selected Video",
-                type="primary",
-                use_container_width=True,
-                help="Run Steps 3-6 on the selected video file and save all outputs to data/outputs/.",
-            ):
-                _execute_pipeline(selected_vid)
-                st.rerun()
-        with c_info:
-            st.caption(
-                f"Active target: `{selected_vid}` → outputs saved to `data/outputs/` "
-                "(`detections.geojson`, `detections.csv`, `annotated_uav.mp4`, `response_plan.json`)."
-            )
-        st.write("")
-        _render_video_and_exports(summary_data)
-
-    elif active_nav == "Geo-Intelligence Map":
+    # TAB 1: Live Tactical Map & Video Feed
+    with tab1:
         with st.container(border=True):
-            st.markdown("#### 🗺️ Geo-Intelligence Map & Tactical Filters")
-            st.caption(
-                "Filter georeferenced UAV detections by object class or priority clusters by risk tier. "
-                "Use the top-right layer button to toggle map overlays."
-            )
-            f1, f2 = st.columns(2)
+            st.markdown("#### 🎛️ Tactical Map Filters")
+            mf1, mf2 = st.columns([2.0, 1.0])
             all_classes = ["person", "vehicle", "building", "flooded_zone", "debris_damage"]
-            all_tiers = ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
-            sel_classes = f1.multiselect(
-                "Filter Object Class",
+            selected_classes = mf1.multiselect(
+                "Filter Map Markers by Object Class",
                 options=all_classes,
                 default=all_classes,
-                help="Select which UAV detection classes to display on the map.",
+                help="Show or hide specific UAV object and hazard detection classes on the map.",
             )
-            sel_tiers = f2.multiselect(
-                "Filter Risk Tier",
-                options=all_tiers,
-                default=all_tiers,
-                help="Select which priority cluster risk tiers to display as callout markers.",
+            selected_tier = mf2.selectbox(
+                "Filter Priority Zones by Risk Tier",
+                options=["ALL", "CRITICAL", "HIGH", "MEDIUM"],
+                index=0,
+                help="Filter priority disaster cluster callouts by risk tier.",
             )
 
-            tactical_map = _build_tactical_map(
-                summary_data,
-                allowed_classes=sel_classes,
-                allowed_tiers=sel_tiers,
-            )
-            st_folium(tactical_map, width=None, height=600, returned_objects=[])
+        map_col, vid_col = st.columns([1.15, 1.0], gap="large")
+        with map_col:
+            with st.container(border=True):
+                st.markdown("#### 🗺️ Geo-Intelligence & Rescue Routing Map")
+                st.caption(
+                    f"Basemap: CartoDB Dark / OpenStreetMap ({access.get('osm_source', 'Local Grid')}) | "
+                    f"{sat.get('total_affected_zones', 0)} hazard zones | "
+                    f"{access.get('blocked_road_count', 0)}/{access.get('total_road_segments', 0)} blocked roads."
+                )
+                tactical_map = _build_tactical_map(
+                    summary_data,
+                    allowed_classes=selected_classes,
+                    risk_tier_filter=selected_tier,
+                )
+                st_folium(tactical_map, width=None, height=500, returned_objects=[])
+                st.markdown(
+                    """
+                    <div class="legend-bar">
+                        <span class="legend-pill"><span class="dot" style="background:#1e90ff;"></span>Flood Zone</span>
+                        <span class="legend-pill"><span class="dot" style="background:#ff6b35;"></span>Debris Zone</span>
+                        <span class="legend-pill"><span class="dot" style="background:#ef4444;"></span>Blocked Road</span>
+                        <span class="legend-pill"><span class="dot" style="background:#10b981;"></span>Rescue Route</span>
+                        <span class="legend-pill"><span class="dot" style="background:#ff5722;"></span>Person</span>
+                        <span class="legend-pill"><span class="dot" style="background:#00b0ff;"></span>Vehicle / Facility</span>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
 
-    elif active_nav == "AI Agent Control Center":
-        _render_agent_trace_section(summary_data)
+        with vid_col:
+            with st.container(border=True):
+                st.markdown("#### 🎥 Edge-Annotated UAV Telemetry Feed")
+                st.caption(
+                    "Annotated UAV video showing YOLOv8n person/vehicle detections alongside floodwater and debris segmentation."
+                )
+                video_file = Path(
+                    summary_data.get("artifacts", {}).get("annotated_video", OUTPUT_DIR / "annotated_uav.mp4")
+                )
+                if video_file.exists():
+                    st.video(str(video_file))
+                    st.caption(f"Artifact: `{video_file}` ({_format_size(video_file)})")
+                else:
+                    st.warning("Annotated UAV video not found. Click **Run Disaster Analysis** to generate it.")
+
+    # TAB 2: Resource Dispatch & Route Intelligence
+    with tab2:
+        allocations = plan.get("allocations", [])
+        with st.container(border=True):
+            st.markdown("#### 🚑 Emergency Resource Deployment Table")
+            st.caption("Filter and sort priority-ranked emergency dispatches across affected disaster zones.")
+            if allocations:
+                df_alloc = pd.DataFrame(
+                    [
+                        {
+                            "Rank": int(a["priority_rank"]),
+                            "Zone": a["zone_id"],
+                            "Tier": a["risk_tier"],
+                            "Score": float(a["priority_score"]),
+                            "Route": a["route_status"],
+                            "Origin": a["dispatch_origin"],
+                            "ETA (min)": a["eta_minutes"] if a["eta_minutes"] is not None else "Boat/Air",
+                            "Boats": int(a["assigned_rescue_boats"]),
+                            "Ambulances": int(a["assigned_ambulances"]),
+                            "Med Teams": int(a["assigned_medical_teams"]),
+                        }
+                        for a in allocations
+                    ]
+                )
+                df1, df2, df3 = st.columns(3)
+                tier_filter = df1.selectbox(
+                    "Filter Table by Risk Tier",
+                    options=["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW"],
+                    index=0,
+                    help="Filter deployment orders by zone risk tier.",
+                )
+                route_filter = df2.selectbox(
+                    "Filter Table by Route Status",
+                    options=["ALL", "ACCESSIBLE", "ISOLATED_AIR_BOAT_ONLY"],
+                    index=0,
+                    help="Filter by road accessibility status.",
+                )
+                sort_col = df3.selectbox(
+                    "Sort Dispatches By",
+                    options=["Rank", "Score", "Boats", "Ambulances", "Med Teams"],
+                    index=0,
+                    help="Choose the column used to sort deployment rows.",
+                )
+
+                filtered_df = df_alloc.copy()
+                if tier_filter != "ALL":
+                    filtered_df = filtered_df[filtered_df["Tier"] == tier_filter]
+                if route_filter != "ALL":
+                    filtered_df = filtered_df[filtered_df["Route"] == route_filter]
+                filtered_df = filtered_df.sort_values(
+                    by=sort_col,
+                    ascending=(sort_col == "Rank"),
+                )
+                st.dataframe(filtered_df, use_container_width=True, hide_index=True)
+
+                st.markdown("##### 📋 Plain-Language Tactical Justifications")
+                j_cols = st.columns(2, gap="medium")
+                for idx, a in enumerate(allocations):
+                    with j_cols[idx % 2]:
+                        st.markdown(
+                            f"""
+                            <div class="just-card">
+                                <div class="just-card-title">
+                                    {a['allocation_id']} — {a['zone_id']} ({a['risk_tier']} | Score: {a['priority_score']})
+                                </div>
+                                <div class="just-card-body">{a['justification']}</div>
+                            </div>
+                            """,
+                            unsafe_allow_html=True,
+                        )
+            else:
+                st.info("No resource allocations generated yet.")
+
+        routes = access.get("routes", [])
+        with st.container(border=True):
+            st.markdown("#### 🛣️ Route ETA & Distance Breakdown")
+            st.caption("Shortest accessible ground paths computed over the OSM/grid network, or air/boat corridors when roads are blocked.")
+            if routes:
+                df_routes = pd.DataFrame(
+                    [
+                        {
+                            "Cluster": r.get("cluster_id"),
+                            "Urgency": r.get("urgency_score"),
+                            "Origin Facility": r.get("origin_facility"),
+                            "Status": r.get("route_status"),
+                            "Distance (m)": r.get("distance_m") if r.get("distance_m") is not None else "N/A (Air/Boat)",
+                            "ETA (min)": r.get("eta_minutes") if r.get("eta_minutes") is not None else "N/A (Air/Boat)",
+                        }
+                        for r in routes
+                    ]
+                )
+                st.dataframe(df_routes, use_container_width=True, hide_index=True)
+            else:
+                st.info("No rescue routes computed yet.")
+
+    # TAB 3: 5-Agent Reasoning & What-If Simulator
+    with tab3:
+        with st.container(border=True):
+            st.markdown("#### 🎛️ What-If Resource Capacity Simulator")
+            st.caption(
+                "Adjust available emergency inventory below to dynamically simulate how the 5-agent planner reallocates units across priority zones."
+            )
+            base_inv = plan.get("available_resources", {"rescue_boats": 6, "ambulances": 8, "medical_teams": 10})
+            s1, s2, s3 = st.columns(3)
+            sim_boats = s1.slider(
+                "Available Rescue Boats",
+                min_value=0,
+                max_value=20,
+                value=int(base_inv.get("rescue_boats", 6)),
+                help="Simulate total rescue boats available for flooded/isolated zones.",
+            )
+            sim_amb = s2.slider(
+                "Available Ambulances",
+                min_value=0,
+                max_value=20,
+                value=int(base_inv.get("ambulances", 8)),
+                help="Simulate total wheeled ambulances available for accessible road corridors.",
+            )
+            sim_med = s3.slider(
+                "Available Medical Teams",
+                min_value=0,
+                max_value=25,
+                value=int(base_inv.get("medical_teams", 10)),
+                help="Simulate total medical triage teams available for deployment.",
+            )
+
+            sim_plan = run_agent_orchestration(
+                spatial_context=spatial,
+                available_resources={
+                    "rescue_boats": sim_boats,
+                    "ambulances": sim_amb,
+                    "medical_teams": sim_med,
+                },
+                save_to_disk=False,
+            )
+            sim_allocs = sim_plan.get("allocations", [])
+            rem = sim_plan.get("remaining_resources", {})
+            m1, m2, m3, m4 = st.columns(4)
+            m1.metric("Simulated Dispatches", len(sim_allocs), help="Zones receiving at least one unit.")
+            m2.metric("Boats Deployed / Left", f"{sim_boats - rem.get('rescue_boats', 0)} / {rem.get('rescue_boats', 0)}")
+            m3.metric("Ambulances Deployed / Left", f"{sim_amb - rem.get('ambulances', 0)} / {rem.get('ambulances', 0)}")
+            m4.metric("Med Teams Deployed / Left", f"{sim_med - rem.get('medical_teams', 0)} / {rem.get('medical_teams', 0)}")
+
+            if sim_allocs:
+                st.dataframe(
+                    pd.DataFrame(
+                        [
+                            {
+                                "Rank": f"#{a['priority_rank']}",
+                                "Zone": a["zone_id"],
+                                "Tier": a["risk_tier"],
+                                "Route": a["route_status"],
+                                "Boats": a["assigned_rescue_boats"],
+                                "Ambulances": a["assigned_ambulances"],
+                                "Med Teams": a["assigned_medical_teams"],
+                            }
+                            for a in sim_allocs
+                        ]
+                    ),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
         st.write("")
+        with st.container(border=True):
+            st.markdown("#### 🤖 5-Agent Collaborative Reasoning Trace")
+            st.caption("Structured audit log across all 5 specialized agents from the active mission run.")
+            traces = plan.get("agent_traces", [])
+            if traces:
+                for trace in traces:
+                    with st.expander(
+                        f"Step {trace['step_order']}: {trace['agent_name']}",
+                        expanded=(trace["step_order"] in (4, 5)),
+                    ):
+                        for step_txt in trace.get("reasoning_steps", []):
+                            st.markdown(f"- {step_txt}")
+                        st.json(trace.get("decisions", {}))
+            else:
+                st.info("No 5-agent reasoning trace available.")
+
+    # TAB 4: Satellite Change, Georeferencing QA & Exports
+    with tab4:
         qa_left, qa_right = st.columns([1.0, 1.1], gap="large")
         with qa_left:
             with st.container(border=True):
-                st.markdown("#### 🛰️ Multi-Temporal Satellite Change Mask")
+                st.markdown("#### 🛰️ Pre/Post Satellite Change Overlay")
                 st.caption(
                     f"Affected zones: **{sat.get('total_affected_zones', 0)}** | "
-                    f"Total affected area: **{sat.get('total_affected_area_m2', 0.0):,.1f} m²**"
+                    f"Total area: **{sat.get('total_affected_area_m2', 0.0):,.1f} m²**"
                 )
                 sat_mask_path = Path(
                     summary_data.get("artifacts", {}).get(
@@ -927,48 +940,68 @@ def main() -> None:
                 if sat_mask_path.exists():
                     st.image(
                         str(sat_mask_path),
-                        caption="Red-orange overlay highlights pre/post-disaster flood inundation and structural debris changes.",
+                        caption="Detected flood inundation and structural debris change mask overlaid on post-disaster imagery.",
                         use_container_width=True,
                     )
                 else:
                     st.info("Satellite change mask not found.")
+
         with qa_right:
             with st.container(border=True):
-                st.markdown("#### 📐 Ground Control Point (GCP) Accuracy")
-                st.caption(
-                    f"Positional error across {georef_eval.get('num_gcps', 0)} GCPs "
-                    f"(Mean: {mean_err:.2f} m, RMSE: {georef_eval.get('rmse_m', 0.0):.2f} m, Target <= 10.0 m)."
-                )
+                st.markdown("#### 📐 GCP Georeferencing Benchmark (<= 10.0m SLA)")
+                st.caption("Haversine positional error comparing projected UAV pixels against Ground Control Points.")
+                g1, g2, g3, g4 = st.columns(4)
+                g1.metric("GCPs", f"{georef_eval.get('num_gcps', 0)}")
+                g2.metric("Mean Error", f"{mean_err:.2f} m")
+                g3.metric("RMSE", f"{georef_eval.get('rmse_m', 0.0):.2f} m")
+                g4.metric("Max Error", f"{georef_eval.get('max_error_m', 0.0):.2f} m")
                 gcp_details = georef_eval.get("gcp_details", [])
                 if gcp_details:
                     st.dataframe(pd.DataFrame(gcp_details), use_container_width=True, hide_index=True)
-                else:
-                    st.info("No GCP records available.")
 
-    elif active_nav == "Resource & Route Plan":
-        _render_deployment_section(summary_data)
         st.write("")
-        routes = access.get("routes", [])
         with st.container(border=True):
-            st.markdown("#### 🛣️ Computed Rescue Corridors")
-            st.caption("Shortest accessible paths from emergency facilities to priority disaster clusters.")
-            if routes:
-                df_routes = pd.DataFrame(
-                    [
-                        {
-                            "Cluster": r.get("cluster_id"),
-                            "Urgency": r.get("urgency_score"),
-                            "Origin Facility": r.get("origin_facility"),
-                            "Status": r.get("route_status"),
-                            "Distance (m)": r.get("distance_m") or "Air/Boat",
-                            "ETA (min)": r.get("eta_minutes") or "Air/Boat",
-                        }
-                        for r in routes
-                    ]
-                )
-                st.dataframe(df_routes, use_container_width=True, hide_index=True)
-            else:
-                st.info("No rescue routes computed yet.")
+            st.markdown("#### 📝 Automated Incident Situation Report (SITREP) & Deliverables")
+            st.caption("Executive disaster briefing summarizing victims, hazard zones, road blockage, and dispatched units.")
+            sitrep_bundle = summary_data.get("sitrep") or generate_sitrep(plan, spatial, kpis)
+            st.markdown(sitrep_bundle["markdown"])
+
+            st.divider()
+            d1, d2, d3, d4, d5 = st.columns(5)
+            d1.download_button(
+                "⬇️ SITREP (.md)",
+                data=sitrep_bundle["markdown"].encode("utf-8"),
+                file_name="sitrep.md",
+                mime="text/markdown",
+                use_container_width=True,
+                help="Download executive Situation Report in Markdown format.",
+            )
+            d2.download_button(
+                "⬇️ SITREP (.json)",
+                data=json.dumps(sitrep_bundle["json"], indent=2).encode("utf-8"),
+                file_name="sitrep.json",
+                mime="application/json",
+                use_container_width=True,
+                help="Download structured Situation Report in JSON format.",
+            )
+            for col_btn, lbl, key, mime, tip in [
+                (d3, "⬇️ GeoJSON", "detections_geojson", "application/geo+json", "Download georeferenced detections GeoJSON."),
+                (d4, "⬇️ CSV", "detections_csv", "text/csv", "Download georeferenced detections CSV."),
+                (d5, "⬇️ Plan JSON", "response_plan_json", "application/json", "Download 5-agent response plan JSON."),
+            ]:
+                fpath = Path(summary_data.get("artifacts", {}).get(key, ""))
+                if fpath.exists():
+                    col_btn.download_button(
+                        lbl,
+                        data=_read_bytes_cached(str(fpath), _file_mtime(fpath)),
+                        file_name=fpath.name,
+                        mime=mime,
+                        use_container_width=True,
+                        help=tip,
+                        key=f"tab4_dl_{key}",
+                    )
+                else:
+                    col_btn.button(lbl, disabled=True, use_container_width=True, help=tip, key=f"tab4_dis_{key}")
 
 
 if __name__ == "__main__":
