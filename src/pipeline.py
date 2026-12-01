@@ -129,7 +129,7 @@ def _ensure_browser_playable_mp4(video_path: Path) -> None:
 
 
 def run_pipeline(
-    video_path: str = "data/sample_uav/input.mp4",
+    video_path: str | Path = "data/sample_uav/input.mp4",
     telemetry_csv_path: str = "data/sample_uav/telemetry.csv",
     pre_image_path: str = "data/satellite/pre_disaster.png",
     post_image_path: str = "data/satellite/post_disaster.png",
