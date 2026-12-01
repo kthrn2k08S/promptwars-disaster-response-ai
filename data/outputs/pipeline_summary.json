@@ -2163,7 +2163,7 @@
     }
   },
   "response_plan": {
-    "mission_id": "MISSION_20261201_065830",
+    "mission_id": "MISSION_20261201_071026",
     "aoi_center": {
       "latitude": 13.0830079,
       "longitude": 80.2704764
@@ -2278,7 +2278,7 @@
       {
         "step_order": 1,
         "agent_name": "ImageInterpretationAgent",
-        "timestamp_utc": "2026-12-01T06:58:30.016910+00:00",
+        "timestamp_utc": "2026-12-01T07:10:26.799679+00:00",
         "inputs_summary": {
           "cluster_count": 2,
           "aoi_center": {
@@ -2305,7 +2305,7 @@
       {
         "step_order": 2,
         "agent_name": "DamageAssessmentAgent",
-        "timestamp_utc": "2026-12-01T06:58:30.016963+00:00",
+        "timestamp_utc": "2026-12-01T07:10:26.799774+00:00",
         "inputs_summary": {
           "total_affected_zones": 1,
           "total_affected_area_m2": 11195.5
@@ -2326,7 +2326,7 @@
       {
         "step_order": 3,
         "agent_name": "SpatialReasoningAgent",
-        "timestamp_utc": "2026-12-01T06:58:30.016998+00:00",
+        "timestamp_utc": "2026-12-01T07:10:26.799884+00:00",
         "inputs_summary": {
           "osm_source": "Synthetic Local Grid Fallback",
           "total_road_segments": 120,
@@ -2350,7 +2350,7 @@
       {
         "step_order": 4,
         "agent_name": "PrioritisationAgent",
-        "timestamp_utc": "2026-12-01T06:58:30.017029+00:00",
+        "timestamp_utc": "2026-12-01T07:10:26.799952+00:00",
         "inputs_summary": {
           "formula": "(stranded_people * 5.0) + (damaged_buildings * 3.0) + (blocked_access_penalty * 2.0)"
         },
@@ -2381,7 +2381,7 @@
       {
         "step_order": 5,
         "agent_name": "ResourcePlanningAgent",
-        "timestamp_utc": "2026-12-01T06:58:30.017068+00:00",
+        "timestamp_utc": "2026-12-01T07:10:26.800104+00:00",
         "inputs_summary": {
           "initial_inventory": {
             "rescue_boats": 6,
