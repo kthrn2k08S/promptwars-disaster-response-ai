@@ -1,6 +1,6 @@
 # DISASTER RESPONSE SITUATION REPORT (SITREP)
-- **Mission ID:** `MISSION_20261201_083952`
-- **Generated (UTC):** `2026-12-01 08:39:52 UTC`
+- **Mission ID:** `MISSION_20261201_084712`
+- **Generated (UTC):** `2026-12-01 08:47:12 UTC`
 - **AOI Center (WGS84):** `13.0830079, 80.2704764`
 
 ## 1. Executive Summary

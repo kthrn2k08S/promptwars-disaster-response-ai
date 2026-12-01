@@ -12,7 +12,6 @@ Uses OpenCV, OSMnx, NetworkX, Shapely, and GeoPandas to:
 
 from __future__ import annotations
 
-import concurrent.futures
 import logging
 import math
 from pathlib import Path
@@ -30,10 +29,6 @@ logger = logging.getLogger(__name__)
 
 EARTH_RADIUS_M = 6378137.0
 ox.settings.requests_timeout = 10
-if hasattr(ox.settings, "timeout"):
-    ox.settings.timeout = 10
-if hasattr(ox.settings, "overpass_rate_limit"):
-    ox.settings.overpass_rate_limit = False
 ox.settings.use_cache = True
 
 def _meters_to_deg(lat: float, north_m: float, east_m: float) -> Tuple[float, float]:
@@ -377,50 +372,41 @@ def analyze_accessibility(
             pt = Point(float(det["longitude"]), float(det["latitude"]))
             hazard_polys.append(pt.buffer(deg_buf))
 
-    # 1. Fetch OSM road network (strict 10s wall-clock timeout + resilient synthetic fallback)
+    # 1. Fetch OSM road network (with resilient synthetic fallback)
     try:
-        def _fetch_osm_graph() -> nx.MultiDiGraph:
-            g_live = ox.graph_from_point((center_lat, center_lon), dist=search_radius_m, network_type="drive")
-            return ox.distance.add_edge_lengths(g_live)
-
-        executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
-        future = executor.submit(_fetch_osm_graph)
-        try:
-            G = future.result(timeout=10.0)
-            osm_source = "OpenStreetMap Live"
-        finally:
-            executor.shutdown(wait=False, cancel_futures=True)
+        G = ox.graph_from_point((center_lat, center_lon), dist=search_radius_m, network_type="drive")
+        G = ox.distance.add_edge_lengths(G)
+        osm_source = "OpenStreetMap Live"
     except Exception as exc:
         logger.warning(f"OSMnx live graph download unavailable ({exc}); using local grid fallback.")
         G = _build_fallback_road_graph(center_lat, center_lon, span_m=search_radius_m * 1.4)
         osm_source = "Synthetic Local Grid Fallback"
 
-    # 2. Fetch nearby hospitals, shelters, and emergency depots via OSMnx (only when live OSM is reachable)
+    # 2. Fetch nearby hospitals, shelters, and emergency depots via OSMnx
     facilities: List[Dict[str, Any]] = []
-    if osm_source == "OpenStreetMap Live":
-        try:
-            tags = {"amenity": ["hospital", "clinic", "shelter", "fire_station", "police"]}
-            pois = ox.features_from_point((center_lat, center_lon), tags=tags, dist=search_radius_m)
-            for idx, row in pois.iterrows():
-                geom = row.geometry
-                if geom is None or geom.is_empty:
-                    continue
-                pt = geom.centroid
-                amenity = str(row.get("amenity", "facility"))
-                name = str(row.get("name", f"{amenity.title()} Hub"))
-                if name == "nan":
-                    name = f"{amenity.title()} Hub"
-                facilities.append(
-                    {
-                        "facility_id": f"FAC_{len(facilities) + 1:02d}",
-                        "name": name,
-                        "type": amenity,
-                        "latitude": round(pt.y, 7),
-                        "longitude": round(pt.x, 7),
-                    }
-                )
-        except Exception as exc:
-            logger.warning(f"OSMnx POI lookup skipped ({exc}); seeding default emergency depots.")
+    try:
+        tags = {"amenity": ["hospital", "clinic", "shelter", "fire_station", "police"]}
+        pois = ox.features_from_point((center_lat, center_lon), tags=tags, dist=search_radius_m)
+        for idx, row in pois.iterrows():
+            geom = row.geometry
+            if geom is None or geom.is_empty:
+                continue
+            pt = geom.centroid
+            amenity = str(row.get("amenity", "facility"))
+            name = str(row.get("name", f"{amenity.title()} Hub"))
+            if name == "nan":
+                name = f"{amenity.title()} Hub"
+            facilities.append(
+                {
+                    "facility_id": f"FAC_{len(facilities) + 1:02d}",
+                    "name": name,
+                    "type": amenity,
+                    "latitude": round(pt.y, 7),
+                    "longitude": round(pt.x, 7),
+                }
+            )
+    except Exception as exc:
+        logger.warning(f"OSMnx POI lookup skipped ({exc}); seeding default emergency depots.")
 
     # Ensure at least two emergency response depots exist on the periphery of the AOI
     if len(facilities) < 2:
